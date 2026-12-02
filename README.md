@@ -1,166 +1,98 @@
 # Heartlux
 
-Live: https://abdimannor.github.io/heartlux/
+Heartlux is a dating app with nobody on the other side. The twenty profiles are generated in your browser, a like turns into a match about one time in three, and the replies are canned. The interface around them is built in earnest: a swipe deck with real drag physics, chat, unmatch, block and report, and a data page that shows, exports and deletes everything the app has stored about you, because there is no server to keep it anywhere else.
 
-Heartlux is a front-end concept of a dating and social discovery app. It runs
-entirely in the browser: there is no backend, and everything you enter is kept
-in your browser's `localStorage`. The interface is in Swedish by default, with
-an English toggle.
+Live at [abdimannor.github.io/heartlux](https://abdimannor.github.io/heartlux/). Swedish by default, with an English switch.
 
-It is a design and interaction study, not a service. Nobody else sees your
-profile, the people you browse are generated at random, and their chat replies
-are canned.
+![The Discover view: stats for likes, matches and profiles seen, a filter button, and the top profile card with shared interests over a stacked deck](images/screenshot-wide.png)
 
 ## Try it
 
-The quickest way in is the **Testa demo / Try demo** button on the start page.
-It creates a local demo account with preferences already filled in, adds three
-example matches and takes you straight to discovery. If an account already
-exists in the browser, it asks before replacing it.
+The fastest way in is "Testa demo" ("Try demo") on the start page. It creates a local demo account with preferences filled in, adds three example matches and opens Discover. If an account already exists in this browser, it asks before replacing it.
 
-You can also register a local account and go through the setup steps yourself.
+You can also register and go through the setup yourself: who you want to see (women, men or everyone), an age range, and interests from travel, music, fitness, cooking, books and art.
 
+## What the app does
+
+Discover deals twenty generated profiles (name, age, a Swedish city, bio, interests and a short prompt answer), filtered by your preferences and sorted by how many interests you share. Drag the card, or use the arrow keys: left passes, right likes, up opens the details. Undo takes back the last card. A filter sheet narrows the deck live by age, interests, city and whether the profile has a prompt answer, and remembers the setting; an empty deck offers a reset.
+
+A match gets its own chat. Messages are stored per match and survive a reload. The chat suggests up to three openers built from what you share: the match's prompt answer, your common interests, their city. A typing indicator comes before the reply. The matches list can be searched by name or message text and shows the last message and an unread dot.
+
+In your profile you can upload a photo, which is cropped to the card's 3:4 shape in the browser and never uploaded, or pick an emoji avatar. The generated profiles get SVG portraits drawn from a hash of the profile, so the same profile always has the same face. You write a bio and answer card prompts while a live preview shows your card.
+
+## Safety without a server
+
+Every match has a Safety menu with unmatch, block and report, and the chat adds "Before you meet": six plain tips for a first date and the Swedish emergency number. Unmatch and block ask first. A blocked profile disappears from Discover until you unblock it from your profile. A report needs a reason (fake profile or scam, harassment or threats, unwanted sexual content, seems to be under 18, something else), can block in the same step, and is saved in this browser. The button says "Spara rapporten", save the report, because nothing is sent anywhere, and the confirmation says so too.
+
+The dialogs are native `<dialog>` elements opened with `showModal()`, so the page behind them is inert, and focus returns to the control that opened them. Results such as "blocked" are announced through a live region.
 
 ## Your data
 
-Heartlux has no server. Everything it knows about you (profile, photo, likes, matches, chats, blocks, reports and settings) is kept in this browser: in localStorage, and the photo in IndexedDB. None of it leaves the device.
+Everything Heartlux knows about you (profile, photo, likes, matches, chats, blocks, reports and settings) lives in `localStorage`, with the photo in IndexedDB. Under Min profil > Din data you can:
 
-Under Min profil > Din data you can:
+- see what is stored right now, per category, with counts and an approximate size, read live from browser storage;
+- export everything as one JSON file (schema version 1, with the photo as a data URL) and import it in another browser or on another device;
+- delete everything: every `heartlux_` key, the photo database, the offline caches and the service worker, then back to the start page.
 
-- see what is stored right now, per category, with counts and an approximate size, read live from the browser storage;
-- export everything as one JSON file (schema version 1, the photo included as a data URL) and import that file in another browser or on another device, after a confirm dialog that shows what will be replaced. Files from other apps, other schema versions, files without a profile and oversized files are rejected and nothing changes;
-- delete everything: all `heartlux_` keys, the photo database and the offline caches, then back to the start page.
-
-The export file holds your chats and photo, so keep it somewhere private.
-
-## What is implemented
-
-Everything below is in `index.html` and the ES modules under `js/`:
-
-- **Register and log in.** A local account (username, email, password,
-  gender) is saved in `localStorage`. Login compares the input with that one
-  stored record. Discovery, matches and profile redirect to registration when
-  no account exists.
-- **Setup.** Choose who you want to see (women, men or everyone), an age range
-  and a set of interests (travel, music, fitness, cooking, books, art).
-- **Discovery.** Twenty profiles are generated with random names, ages, Swedish
-  cities, bios, interests and a short prompt answer, filtered by your
-  preferences and sorted by how many interests you share. You can like, pass,
-  undo, or swipe the card with mouse or touch. A filter sheet narrows the deck
-  live (and is remembered); when nothing is left, an empty state offers a reset.
-- **Matches.** A like turns into a match about a third of the time (random).
-  Matches are listed in their own tab with a "new" marker, and the nav link
-  shows an unread count.
-- **Chat.** Each match has a chat window. Messages are stored per match and
-  survive a reload. The chat suggests three conversation starters built from
-  shared interests, the match's prompt answer and city. A typing indicator,
-  tied to that one conversation, comes before a random canned reply. The
-  matches list can be searched by name or message text and shows the last
-  message and an unread dot per chat.
-- **Profile editor.** Upload your own photo (cropped to the card and kept in
-  IndexedDB, never uploaded), or pick an emoji avatar; write a bio and answer
-  card prompts while a live preview shows your card. Simple counts of likes
-  and matches sit beside it. Logout removes all Heartlux user data from
-  `localStorage`.
-- **Language and theme.** Swedish and English strings live in one
-  `translations` object; the language choice and a dark mode toggle are both
-  remembered.
-- **Installable app shell.** A web manifest (with Discover and Matches
-  shortcuts) and a service worker that caches the app files, so the site
-  loads offline after the first visit.
+Import is strict. The file must come from Heartlux, have schema 1, contain a profile and stay under 8 MB. Every key must be on an allow-list and every value must pass a type check for that key. The photo must be JPEG, PNG or WebP, and its first bytes must match the format it claims. The photo is decoded before anything is written, and if a write fails halfway, the previous data and photo are put back. A confirm dialog shows what will be replaced. The export holds your chats and photo, so keep it somewhere private.
 
 ## How it is built
 
-No framework and no build step. The site is plain files served as they are:
+Plain HTML, CSS and ES modules, no framework and no build step. `index.html` holds every page as a section, and `showPage(id)` switches between them, with a View Transition where the browser supports one.
 
-| File | Purpose |
-| --- | --- |
-| `index.html` | All pages as sections; only one is shown at a time |
-| `css/style.css` | Layout, components, dark mode |
-| `js/app.js` | Entry module: one delegated click/submit listener mapping `data-action` names to handlers, then start-up |
-| `js/state.js` | `localStorage` keys and access helpers, the in-memory session (deck, chat partner) |
-| `js/i18n.js` | Swedish and English strings, `t()`, `translateDocument()` |
-| `js/profiles.js` | Pure functions: profile generation, matching, compatibility score, canned replies |
-| `js/dom.js` | `h()` element builder (text via `textContent`), `setVisible()`, `escapeHtml()` |
-| `js/pwa.js` | Service worker registration |
-| `js/ui/navigation.js` | `showPage()`, navbar account links, unread badge, logout |
-| `js/ui/language.js`, `js/ui/theme.js` | Language toggle, dark mode |
-| `js/ui/register.js`, `js/ui/discover.js` | Register/login forms, auth tabs, age sliders, preference setup |
-| `js/ui/matches.js`, `js/ui/swipe.js`, `js/ui/matches-list.js` | Card deck (like/pass/undo, popup, stats), swipe gesture, "my matches" list |
-| `js/ui/chat.js`, `js/ui/profile.js`, `js/ui/demo.js` | Chat modal, own profile page, demo account |
-| `sw.js` | Service worker: cache-first for the app shell, `index.html` as offline fallback |
-| `manifest.webmanifest` | PWA metadata and icons (`images/`) |
-| `404.html`, `robots.txt`, `sitemap.xml` | GitHub Pages extras |
-| `server.js` | Small Node static server for local use, port 8080 |
+| Path | Job |
+|---|---|
+| `js/app.js` | One delegated listener maps `data-action` and `data-submit` names to handlers, then starts the app |
+| `js/state.js` | `localStorage` keys and helpers, the in-memory session |
+| `js/i18n.js` | Swedish and English strings, `t()`, translation by `data-i18n` attribute |
+| `js/profiles.js` | Pure functions: profile generation, matching, compatibility, filters, canned replies |
+| `js/photo-store.js` | The photo in IndexedDB |
+| `js/timers.js` | Scoped timers that navigation can cancel |
+| `js/motion.js` | The motion setting and its button |
+| `js/dom.js` | `h()`, an element builder that sets text through `textContent` |
+| `js/ui/` | One module per view or feature: discover, swipe, matches, chat, chat starters, filters, safety, data, profile, demo, match burst, language, theme, navigation |
+| `sw.js`, `manifest.webmanifest` | Offline app shell and install metadata |
+| `server.js` | A small Node static server for local use |
 
-Some choices worth knowing about:
+Some decisions worth reading the code for:
 
-- **Single page, no router.** `showPage(id)` toggles an `active` class on a
-  section. Buttons and links carry `data-action` (and `data-arg`); forms carry
-  `data-submit`. `js/app.js` handles them with one delegated listener, so
-  there are no inline handlers and no globals on `window`.
-- **No inline styles.** Visibility is the `.is-hidden` class; the classes that
-  replaced `style=""` attributes sit at the end of `css/style.css`.
-- **Safe DOM.** Usernames, bios and chat messages are only ever set with
-  `textContent` (through `h()`); no module assigns `innerHTML`.
-- **Translations by attribute.** Elements carry `data-i18n` or
-  `data-i18n-placeholder`; `applyTranslations()` fills them from the current
-  language. Text built in JavaScript uses `t(key)`. Because the attribute
-  replaces the element's text, anything that must survive (such as the unread
-  badge) sits next to the translated span, not inside it.
-- **State in `localStorage`.** Keys are prefixed `heartlux_` (user,
-  preferences, likes, passes, matches, chats, avatar, bio, language, theme).
+- No inline event handlers, no `style=""` attributes and no `innerHTML` assignments in the HTML or the modules. The only styles set from JavaScript are live values such as the card's position mid-drag. Usernames, bios and messages only reach the page through `textContent`, so a message cannot become markup. `scripts/smoke-test.js` makes `npm run check` fail if any of this slips, and also checks that every `data-action` has a handler, every translation key exists in both languages, every id the scripts look up exists in the HTML, and the service worker precaches every module.
+- Every delayed callback runs in a named scope, a view or a single chat. Leaving a view cancels its scope, so a reply that was typing when you switched chats lands in the conversation it answers, and leaving Discover cancels a pending redirect.
+- The swipe card follows Pointer Events with rotation and a stacked deck behind it. A release past 110 px always commits; a shorter drag commits if it was flung faster than 0.55 px/ms, and otherwise springs back.
+- The service worker precaches the app shell, serves it cache first, and falls back to `index.html` for any page. Page requests ignore the query string, so a link with tracking parameters still opens offline.
+- WebKit in private windows can refuse a Blob in IndexedDB. The photo store then keeps the photo as raw bytes instead.
 
-## Run it locally
+## Motion
 
-Requires Node.js (CI uses version 22).
+Motion is on by default for every visitor, including when the operating system asks for reduced motion. The pause button in the header turns it off. The choice is stored, and an inline script in `<head>` applies it before the first paint, so a visitor who turned motion off never sees a frame of it.
+
+With motion on, the card springs and flies, the deck behind it shifts as you drag, pages blur out and rise in, sheets and dialogs slide in, and a match sets off a canvas burst of ninety hearts with a shockwave ring. With motion off, transitions take no time, the burst becomes a still glow around the match popup, and the typing dots stop.
+
+## Running it
+
+Node.js is required (CI uses version 22). The modules do not load from `file://`, so use the server:
 
 ```sh
 npm ci
 npm start          # http://localhost:8080
 ```
 
-The scripts are ES modules, which browsers do not load from `file://`, so
-use the server rather than opening `index.html` directly.
-
 ## Tests
 
 ```sh
-npm run check                      # syntax checks + scripts/smoke-test.js
-npx playwright install chromium    # once
-npm run check:e2e                  # starts server.js and runs Playwright
+npm run check                                  # syntax checks and scripts/smoke-test.js
+npx playwright install chromium firefox webkit # once
+npm run check:e2e                              # starts server.js and runs Playwright
 ```
 
-`scripts/smoke-test.js` checks that every `data-action`/`data-submit` has a
-handler in `js/app.js`, that the HTML and modules contain no inline handlers,
-inline styles or `innerHTML` assignments, that every translation key used in
-the HTML exists in both languages, that every id looked up with `byId` or
-`getElementById` exists in the HTML, and that the service worker precaches
-every module.
-
-The Playwright specs in `tests/` drive a real browser through registration,
-setup, discovery and the filter sheet, language and theme switching, the
-profile editor and photo storage, chat (starters, persistence, search, unread
-dot, typing indicator), the motion switch, timers and offline use, plus the
-demo button. The same two commands run in GitHub Actions on pushes and pull
-requests to `master`.
+The Playwright suite runs in Chromium, Firefox and WebKit. It drives registration, setup, Discover and the filter sheet, keyboard swiping and the drag threshold, chat (starters, persistence, search, unread dot, typing, a delayed reply staying in its own conversation), the profile editor and photo storage, unmatch, block, report and the tips, the data page (inventory, export and import round trip, corrupt photo, rollback after a failed write, unknown keys, delete everything), motion, offline reload and the demo button. The offline test is skipped in WebKit, which cannot reload offline through a service worker under Playwright. GitHub Actions runs both commands on pushes and pull requests to `master`.
 
 ## Limits
 
-- There are no real accounts. Only one account exists per browser, and
-  clearing site data deletes it.
-- The password is stored in plain text in `localStorage`. That is fine for a
-  concept and not acceptable anywhere real. Do not reuse a real password here.
-- Profiles, matches and replies are random. There is no matching logic beyond
-  counting shared interests.
-- No server means no messaging between people, no moderation and no privacy
-  controls. Your own photo stays in this browser only.
-- Accessibility has had an automated check only: Lighthouse accessibility
-  scores 100 and axe-core reports no violations on the landing page and the
-  demo matches view, in light and dark mode. No screen reader or keyboard-only
-  testing has been done, and browser support beyond Chromium has not been
-  tested.
+- There are no real accounts: one account per browser, and clearing site data deletes it.
+- The password is stored in plain text in `localStorage`. That is acceptable for a concept and nowhere else. Do not use a real password here.
+- Profiles, matches and replies are random. Matching goes no further than counting shared interests.
+- Without a server there is no messaging between people and no moderation. Reports go nowhere.
+- Accessibility has had one automated check outside the test suite (Lighthouse and axe-core on the landing page and the demo matches view, light and dark) and no screen reader testing.
 
-## License
-
-MIT. See [LICENSE](LICENSE).
+MIT License, see [LICENSE](LICENSE).
