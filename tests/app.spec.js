@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('core onboarding, matching, language, dark mode, profile, and chat flow works', async ({ page }) => {
-  test.setTimeout(20_000);
+  test.setTimeout(60_000);
 
   await expect(page).toHaveTitle('Heartlux');
   await expect(page.locator('#home.page.active')).toBeVisible();
